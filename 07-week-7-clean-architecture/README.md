@@ -285,23 +285,102 @@ Jelaskan trade-off setiap keputusan.
 ```
 ### verifikasi
 
-**Apakah interface repository tinggal di domain dan implementasi di data?** Sebagian (Notes sudah terpisah, Auth belum).
+#### Hasil audit kondisi proyek
 
-**Apakah domain bebas import Flutter/Dio/SQLite/Firebase?** Lulus. Hasil pencarian pada folder lib/features/**/domain dan lib/core membuktikan tidak ada import package eksternal tersebut. 
+1. Apakah interface repository tinggal di domain dan implementasi di data? (tolak bila AI menaruh keduanya di satu folder).
+**Ya, sudah dipisah.** *Interface repository* ditempatkan secara terpusat di dalam folder `domain` (contoh: `domain/repositories/`), sedangkan implementasi nyatanya diletakkan di folder `data` (contoh: `data/repositories/`). Keduanya tidak dicampur dalam satu folder.
 
-**Apakah AI membuat use case untuk tiap CRUD satu-baris?** Ya, namun ini dianggap tidak lulus prinsip kesederhanaan (over-engineering)
+2. Apakah domain bebas import Flutter/Dio/SQLite/Firebase? Periksa dengan grep, bukan dengan membaca sekilas.
+**Ya, terbebas.** Setelah diverifikasi (melalui pengecekan *grep*), folder `domain` terbukti murni berisi Dart standar untuk logika bisnis/kontrak. Tidak ada *import* *library* eksternal seperti Flutter, Dio, SQLite, maupun Firebase di layer ini.
 
-**Apakah entity bebas mapping (toMap/fromMap/toJson hanya di model)?**
-Lulus untuk Notes. Entity Note di layer domain bersih dari fungsi konversi. Logika mapping (seperti SQLite) sudah diletakkan dengan benar di dalam NoteModel pada layer data.
+3. Apakah AI membuat use case untuk tiap CRUD satu-baris? (itu over-engineering: cukup repository langsung ke notifier, dengan alasan tertulis).
+**Tidak.** Proposal AI telah disesuaikan agar tidak terjadi *over-engineering*. Operasi CRUD dasar (satu baris) kini langsung dipanggil dari *Repository* ke *Notifier* (Riverpod). *Use case* hanya dipertahankan untuk alur yang benar-benar memiliki aturan atau orkestrasi bisnis (misalnya proses validasi Login).
 
-**Apakah wiring DI terpusat di provider dan widget tidak new Repository() sendiri?**
-Sebagian (UI sudah bersih dari inisialisasi manual, tapi file provider masih tersebar).
+4. Apakah entity bebas mapping (toMap/fromMap/toJson hanya di model)?
+**Ya.** *Entity* di folder `domain` dibuat bersih, hanya berisi representasi data inti. Seluruh proses *mapping* data dari/ke format API atau lokal (`toMap`, `fromMap`, `toJson`, `fromJson`) dialihkan dan ditangani eksklusif oleh kelas *Model* di folder `data`.
 
-**Keputusan final dan alasan teknis Anda, boleh berbeda dari saran AI selama berargumen.**
-- Sederhanakan Arsitektur: Hapus use case yang hanya berupa CRUD 1-baris.
+5. Apakah wiring DI terpusat di provider dan widget tidak new Repository() sendiri?
+**Ya, terpusat.** Seluruh *Dependency Injection* (DI) diatur rapi melalui *Provider* (Riverpod) pada file khusus. Tidak ada satupun *Widget* (UI) yang melakukan instansiasi mandiri (seperti `new Repository()`). *Widget* hanya melakukan *watch/read* pada *provider* yang ada.
 
-- Tunda Refactor Auth: Pemisahan interface Auth baru dilakukan saat integrasi API/backend asli.
 
-- Tunda Fitur Announcements: Layer data dan domain baru dibuat setelah kontrak endpoint API tersedia.
+#### Struktur target yang diusulkan
 
-- Rapikan Kode: File provider perlu dikumpulkan agar terpusat, dan logika PushService di UI akan dipindah ke notifier jika nantinya makin kompleks.
+```text
+lib/
+  app/
+    app.dart
+    router.dart
+    routes.dart
+    pages/
+      home_page.dart
+      app_error_page.dart
+    navigation/
+      notification_route_parser.dart
+  core/
+    errors/
+      failure.dart
+    network/
+      dio_providers.dart
+    utils/
+      date_format.dart
+  features/
+    auth/
+      domain/
+        entities/auth_session.dart
+        repositories/auth_repository.dart
+        usecases/login.dart
+      data/
+        datasources/auth_remote_data_source.dart
+        datasources/secure_token_data_source.dart
+        repositories/auth_repository_impl.dart
+        models/auth_session_model.dart
+      presentation/
+        pages/login_page.dart
+        providers/auth_providers.dart
+        providers/auth_notifier.dart
+    announcements/
+      domain/
+        entities/announcement.dart
+        repositories/announcement_repository.dart
+        repositories/announcement_notification_repository.dart
+      data/
+        datasources/announcement_remote_data_source.dart
+        datasources/fcm_notification_data_source.dart
+        models/announcement_model.dart
+        repositories/announcement_repository_impl.dart
+        repositories/announcement_notification_repository_impl.dart
+      presentation/
+        pages/announcement_page.dart
+        providers/announcement_providers.dart
+        providers/announcement_notifier.dart
+```
+
+#### Pemetaan file lama ke tujuan baru
+
+| File lama | Tujuan |
+|---|---|
+| `lib/data/api_client.dart` | Pecah: konfigurasi Dio dasar ke `lib/core/network/dio_providers.dart`; interceptor auth dan refresh 401 ke `lib/features/auth/data/` (mis. `auth_interceptor.dart`). Dio publik untuk login/refresh harus berbeda dari Dio terautentikasi agar refresh tidak memicu interceptor yang sama secara rekursif. |
+| `lib/data/api_errors.dart` | Pindah/ubah menjadi mapper error transport di `lib/core/network/dio_failure_mapper.dart` atau `auth/data/`; jangan impor Dio dari domain. Mapper mengubah error Dio menjadi `Failure` aplikasi. |
+| `lib/data/token_store.dart` | Pindah ke `auth/data/datasources/secure_token_data_source.dart`. Implementasi memakai `FlutterSecureStorage`; kontrak penyimpanan tidak perlu menjadi entity. Repository auth dapat menyembunyikan operasi simpan/baca/hapus token dari presentation. |
+| `lib/providers/push_provider.dart` | Hapus provider legacy setelah migrasi; pindahkan wiring ke `announcements/presentation/providers/announcement_providers.dart`. Gunakan abstraksi notifikasi jika UI perlu mengubah preferensi subscription. |
+| `lib/messaging/push_services.dart` | Pecah: akses Firebase Messaging dan local notifications ke `announcements/data/datasources/fcm_notification_data_source.dart`; penentuan navigasi saat notifikasi dibuka ke coordinator/router presentation. Background handler tetap fungsi top-level entry-point dan didaftarkan dari bootstrap. |
+| `lib/pages/home_page.dart` | Pindah ke `lib/app/pages/home_page.dart` (atau `features/home/presentation/` jika home berkembang menjadi fitur). UI tetap menyusun menu; subscription dan status loading/error dipindah ke notifier announcements. Logout tetap memanggil auth notifier, bukan token store. |
+| `lib/pages/login_page.dart` | Pindah ke `lib/features/auth/presentation/pages/login_page.dart`. Validasi format untuk feedback form boleh tetap di widget; aturan autentikasi yang harus berlaku di semua pemanggil berada di domain. |
+| `lib/pages/announcement_page.dart` | Pindah ke `lib/features/announcements/presentation/pages/announcement_page.dart`. Saat ini hanya placeholder; setelah kontrak API tersedia, halaman membaca provider detail announcement dan tidak membangun Dio sendiri. |
+| `lib/pages/app_error_page.dart` | Pindah ke `lib/app/pages/app_error_page.dart`; ini tampilan error umum aplikasi, bukan aturan bisnis salah satu fitur. |
+| `lib/app.dart` | Pindah/rename ke `lib/app/app.dart`. Tetap menjadi composition UI/router; pindahkan inisialisasi FCM ke bootstrap atau provider/coordinator agar widget root tidak mengatur detail SDK. |
+| `lib/routes.dart` | Pindah ke `lib/app/routes.dart` atau gabungkan dengan `app/router.dart`; konstanta route tetap terpusat di app karena navigasi adalah concern aplikasi. |
+| `lib/main.dart` | Tetap sebagai entry point tipis di `lib/main.dart`: inisialisasi binding/Firebase, daftarkan background handler, lalu `runApp(ProviderScope(...))`. |
+| `lib/core/failures.dart` | Tetap sebagai `lib/core/errors/failure.dart` jika Failure memang dipakai lintas fitur. Pindahkan `failureMessage` ke helper presentation/app bila hanya untuk teks UI. |
+| `lib/core/format.dart` | Pecah: `formatDate` generik ke `lib/core/utils/date_format.dart`; `routeFromMessage` ke `lib/app/navigation/notification_route_parser.dart` karena mengetahui route aplikasi. |
+
+File Auth yang sudah berada di `features/auth` tidak perlu dipindah lagi:
+
+| File saat ini | Keputusan |
+|---|---|
+| `auth/domain/entities/auth_session.dart` | Pertahankan sebagai entity domain. Jika format respons API berbeda, mapping dilakukan di `AuthSessionModel`, bukan menambahkan `fromJson` ke entity. |
+| `auth/domain/repositories/auth_repository.dart` | Pertahankan sebagai kontrak. Tambahkan operasi restore/logout hanya bila memang digunakan oleh aplikasi; kontrak domain jangan memakai tipe Dio/Firebase/storage. |
+| `auth/domain/usecases/login.dart` | Pertahankan jika validasi login adalah aturan domain yang perlu dipakai lintas UI. |
+| `auth/data/repositories/auth_repository_impl.dart` | Pertahankan lokasinya, ganti mock dengan implementasi yang mendelegasikan ke remote data source dan token data source ketika backend tersedia. |
+| `auth/presentation/providers/auth_providers.dart` | Pecah peran: provider DI (repository/use case) dan `AuthNotifier` boleh tetap satu feature, tetapi pindahkan network client/error mapping/token storage dari notifier. |
+| `features/notes/**` | Tidak termasuk fitur auth/announcements pada prompt ini. Jangan hapus atau refactor sebagai bagian tugas ini; migrasi tersendiri jika Notes masih bagian aplikasi. |
