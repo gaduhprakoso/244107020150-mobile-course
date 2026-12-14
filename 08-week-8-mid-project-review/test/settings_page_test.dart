@@ -53,19 +53,22 @@ void main() {
     expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
   });
 
-  testWidgets('SettingsPage menampilkan pesan error jika getLastOpened gagal',
-    (tester) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        lastOpenedProvider.overrideWith((ref) => Future.error('Storage rusak')),
-      ],
-      child: const MaterialApp(home: SettingsPage()),
-    ),
-  );
+  testWidgets('SettingsPage menampilkan pesan error jika getLastOpened gagal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          prefsRepositoryProvider.overrideWithValue(FakePrefsRepository()),
+          lastOpenedProvider.overrideWith((ref) async {
+            throw StateError('Storage rusak');
+          }),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
 
-  await tester.pumpAndSettle();
-  expect(find.textContaining('Gagal memuat:'), findsOneWidget);
-});
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gagal memuat:'), findsOneWidget);
+  });
 }
-
