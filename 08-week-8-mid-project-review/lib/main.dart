@@ -119,19 +119,13 @@ class _RouteErrorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Halaman tidak ditemukan di sini')),
+      appBar: AppBar(title: const Text('Halaman tidak ditemukan')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.error_outline,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: 12),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               FilledButton(
@@ -145,8 +139,3 @@ class _RouteErrorPage extends StatelessWidget {
     );
   }
 }
- 
-
-
-
-
