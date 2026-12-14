@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/sync.dart';
-import '../providers/notes_providers.dart';
+import '../../../../app/providers.dart';
 
 class PostsPage extends ConsumerWidget {
   const PostsPage({super.key});
@@ -70,22 +69,33 @@ class PostsPage extends ConsumerWidget {
             child: posts.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Error: $e')),
-              data: (items) => items.isEmpty
-                  ? const Center(
-                      child: Text('Cache kosong. Tarik untuk memuat.'),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        if (ref.read(forceOfflineProvider)) return;
-                        try {
-                          final fresh = await fetchPostsFromNetwork();
-                          await writeCachedPosts(fresh);
-                          ref.invalidate(postsProvider);
-                        } catch (_) {
-                          // Gagal jaringan: cache lama tetap dipakai.
-                        }
-                      },
-                      child: ListView.builder(
+              data: (items) => RefreshIndicator(
+                onRefresh: () async {
+                  if (ref.read(forceOfflineProvider)) return;
+                  try {
+                    ref.invalidate(refreshPostsProvider);
+                    await ref.read(refreshPostsProvider.future);
+                  } catch (error) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Gagal memuat posts: $error')),
+                    );
+                  }
+                },
+                child: items.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(
+                            height: 400,
+                            child: Center(
+                              child: Text('Cache kosong. Tarik untuk memuat.'),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: items.length,
                         itemBuilder: (context, i) => ListTile(
                           title: Text(
@@ -100,7 +110,7 @@ class PostsPage extends ConsumerWidget {
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ),
         ],

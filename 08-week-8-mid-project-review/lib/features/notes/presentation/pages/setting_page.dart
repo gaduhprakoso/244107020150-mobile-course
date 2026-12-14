@@ -1,29 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/prefs.dart';
-
-final prefsRepositoryProvider = Provider((ref) => PrefsRepository());
-final darkModeProvider = AsyncNotifierProvider<DarkModeNotifier, bool>(
-  DarkModeNotifier.new,
-);
-final lastOpenedProvider = FutureProvider<String?>((ref) {
-  return ref.watch(prefsRepositoryProvider).getLastOpened();
-});
-
-class DarkModeNotifier extends AsyncNotifier<bool> {
-  @override
-  Future<bool> build() => ref.watch(prefsRepositoryProvider).getDarkMode();
-
-  Future<void> toggle() async {
-    final next = !(state.value ?? false);
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(prefsRepositoryProvider).setDarkMode(next);
-      return next;
-    });
-  }
-}
+import '../../../../app/providers.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -33,14 +11,23 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
+  Object? _markOpenedError;
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
+    Future.microtask(_markOpened);
+  }
+
+  Future<void> _markOpened() async {
+    try {
       await ref.read(prefsRepositoryProvider).markOpenedNow();
       if (!mounted) return;
       ref.invalidate(lastOpenedProvider);
-    });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _markOpenedError = error);
+    }
   }
 
   @override
@@ -68,6 +55,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               error: (err, _) => Text('Gagal memuat: $err'),
             ),
           ),
+          if (_markOpenedError != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Gagal memperbarui status: $_markOpenedError'),
+            ),
           if (darkMode.hasError)
             Padding(
               padding: const EdgeInsets.all(16),

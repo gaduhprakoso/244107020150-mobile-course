@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:week5_offline_notes/app/providers.dart';
 import 'package:week5_offline_notes/features/notes/data/prefs.dart';
 import 'package:week5_offline_notes/features/notes/presentation/pages/setting_page.dart';
 
 class FakePrefsRepository implements PrefsRepository {
+  FakePrefsRepository({this.failMarkOpened = false});
+
+  final bool failMarkOpened;
   bool _darkMode = false;
   String? _lastOpened = '2026-12-14 16:00';
 
@@ -22,6 +26,7 @@ class FakePrefsRepository implements PrefsRepository {
 
   @override
   Future<void> markOpenedNow() async {
+    if (failMarkOpened) throw StateError('Storage rusak');
     _lastOpened = '2026-12-14 16:05';
   }
 }
@@ -70,5 +75,23 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.textContaining('Gagal memuat:'), findsOneWidget);
+  });
+
+  testWidgets('SettingsPage menampilkan error saat menyimpan waktu dibuka', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          prefsRepositoryProvider.overrideWithValue(
+            FakePrefsRepository(failMarkOpened: true),
+          ),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gagal memperbarui status:'), findsOneWidget);
   });
 }
