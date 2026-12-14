@@ -87,7 +87,7 @@ class NoteRepositoryImpl implements NoteRepository {
   }) async {
     try {
       final db = await _openDb();
-      await db.update(
+      final affected = await db.update(
         'notes',
         {
           'title': title,
@@ -98,6 +98,9 @@ class NoteRepositoryImpl implements NoteRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
+      if (affected == 0) {
+        return const LocalFailure('Catatan tidak ditemukan.');
+      }
       return null;
     } catch (error) {
       return LocalFailure('Gagal memperbarui catatan: $error');
@@ -108,7 +111,14 @@ class NoteRepositoryImpl implements NoteRepository {
   Future<Failure?> deleteNote(int id) async {
     try {
       final db = await _openDb();
-      await db.delete('notes', where: 'id = ?', whereArgs: [id]);
+      final affected = await db.delete(
+        'notes',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (affected == 0) {
+        return const LocalFailure('Catatan tidak ditemukan.');
+      }
       return null;
     } catch (error) {
       return LocalFailure('Gagal menghapus catatan: $error');
