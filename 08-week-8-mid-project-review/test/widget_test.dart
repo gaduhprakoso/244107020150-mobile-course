@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:week5_offline_notes/app/providers.dart';
 import 'package:week5_offline_notes/core/failure.dart';
 import 'package:week5_offline_notes/features/notes/domain/entities/note.dart';
 import 'package:week5_offline_notes/features/notes/domain/repositories/note_repository.dart';
 import 'package:week5_offline_notes/features/notes/data/local/post.dart';
-import 'package:week5_offline_notes/features/notes/data/sync.dart';
 import 'package:week5_offline_notes/main.dart';
+import 'package:week5_offline_notes/features/notes/presentation/pages/posts_page.dart';
 import 'package:week5_offline_notes/features/notes/presentation/pages/setting_page.dart';
-import 'package:week5_offline_notes/features/notes/presentation/providers/notes_providers.dart';
 
 class _TestNoteRepository implements NoteRepository {
   _TestNoteRepository();
@@ -91,6 +91,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mode gelap'), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
+  });
+
+  testWidgets('Cache kosong tetap bisa ditarik untuk refresh', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          postsProvider.overrideWith((ref) async => <Post>[]),
+          dirtyCountProvider.overrideWith((ref) async => 0),
+          refreshPostsProvider.overrideWith((ref) async {
+            throw StateError('jaringan gagal');
+          }),
+        ],
+        child: const MaterialApp(home: PostsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cache kosong. Tarik untuk memuat.'), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(
+      tester.widget<ListView>(find.byType(ListView)).physics,
+      isA<AlwaysScrollableScrollPhysics>(),
+    );
+
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gagal memuat posts:'), findsOneWidget);
   });
 
   testWidgets('Aplikasi menavigasi tab dan detail dengan go_router', (

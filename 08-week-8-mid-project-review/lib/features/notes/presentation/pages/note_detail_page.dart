@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/providers.dart';
 import '../widgets/note_editor_dialog.dart';
-import '../providers/notes_providers.dart';
 
 class NoteDetailPage extends ConsumerWidget {
   const NoteDetailPage({super.key, required this.id});
