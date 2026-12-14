@@ -38,6 +38,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     super.initState();
     Future.microtask(() async {
       await ref.read(prefsRepositoryProvider).markOpenedNow();
+      if (!mounted) return;
       ref.invalidate(lastOpenedProvider);
     });
   }
@@ -52,6 +53,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       body: ListView(
         children: [
           SwitchListTile(
+            key: const Key('dark_mode_switch'),
             title: const Text('Mode gelap'),
             value: darkMode.value ?? false,
             onChanged: darkMode.isLoading
@@ -60,7 +62,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           ListTile(
             title: const Text('Terakhir dibuka'),
-            subtitle: Text(lastOpened.value ?? '-'),
+            subtitle: lastOpened.when(
+              data: (value) => Text(value ?? '-'),
+              loading: () => const Text('Memuat...'),
+              error: (err, _) => Text('Gagal memuat: $err'),
+            ),
           ),
           if (darkMode.hasError)
             Padding(
