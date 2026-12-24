@@ -1,18 +1,66 @@
-name: ci
+name: Flutter CI
+
 on:
+  push:
+    branches: [main]
+    paths:
+      - '13-week-13-ci-cd-automation/**'
+      - '.github/workflows/flutter-ci.yml'
   pull_request:
-    branches: [develop, main]
+    branches: [main]
+    paths:
+      - '13-week-13-ci-cd-automation/**'
+      - '.github/workflows/flutter-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  verify:
+  test-and-build:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: 08-week-8-mid-project-review
+        working-directory: 13-week-13-ci-cd-automation
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: dart format --set-exit-if-changed .
-      - run: flutter test
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Run static analysis
+        run: flutter analyze --fatal-infos
+
+      - name: Run unit & widget tests
+        run: flutter test --coverage
+
+      - name: Build Android APK (Release)
+        run: flutter build apk --release
+
+      - name: Build Android App Bundle (AAB Release)
+        run: flutter build appbundle --release
+
+      - name: Upload APK and AAB artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-builds-v1.1.0
+          path: |
+            13-week-13-ci-cd-automation/build/app/outputs/flutter-apk/app-release.apk
+            13-week-13-ci-cd-automation/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
