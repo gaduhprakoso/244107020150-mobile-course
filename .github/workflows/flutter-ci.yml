@@ -23,9 +23,6 @@ concurrency:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 13-week-13-ci-cd-automation
 
     steps:
       - name: Checkout repository
@@ -38,22 +35,34 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          cd 13-week-13-ci-cd-automation
+          flutter pub get
 
       - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed .
+        run: |
+          cd 13-week-13-ci-cd-automation
+          dart format --output=none --set-exit-if-changed .
 
       - name: Run static analysis
-        run: flutter analyze --fatal-infos
+        run: |
+          cd 13-week-13-ci-cd-automation
+          flutter analyze --fatal-infos
 
       - name: Run unit & widget tests
-        run: flutter test --coverage
+        run: |
+          cd 13-week-13-ci-cd-automation
+          flutter test --coverage
 
       - name: Build Android APK (Release)
-        run: flutter build apk --release
+        run: |
+          cd 13-week-13-ci-cd-automation
+          flutter build apk --release
 
       - name: Build Android App Bundle (AAB Release)
-        run: flutter build appbundle --release
+        run: |
+          cd 13-week-13-ci-cd-automation
+          flutter build appbundle --release
 
       - name: Upload APK and AAB artifacts
         uses: actions/upload-artifact@v4
