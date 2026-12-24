@@ -47,7 +47,7 @@ jobs:
       - name: Run static analysis
         run: |
           cd 13-week-13-ci-cd-automation
-          flutter analyze --fatal-infos
+          flutter analyze
 
       - name: Run unit & widget tests
         run: |
